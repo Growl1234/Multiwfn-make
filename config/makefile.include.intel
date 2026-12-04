@@ -44,14 +44,12 @@ COMMON = $(SIMD) $(DISDIAG) -fpscomp logicals -fpp \
 TYPE ?= Release
 ifeq ($(TYPE),Release)
   OPT  = -O2 -qopenmp -qopenmp-link=static -threads -qopt-matmul $(COMMON)
-  OPT1 = -O1 -qopenmp -qopenmp-link=static -threads $(COMMON)
   ifeq ($(MAKELEVEL),0)
     $(info -- Build type: Release)
   endif
 else ifeq ($(TYPE),Debug)
   OPT  = -O0 -qopenmp -qopenmp-link=static -threads $(COMMON) \
          -debug all -g -traceback -check all -fstack-protector
-  OPT1 = $(OPT)
   ifeq ($(MAKELEVEL),0)
     $(info -- Build type: Debug)
   endif
@@ -68,13 +66,6 @@ FFLAGS_DISLIN_EMPTY = -diag-disable 6178,6843
 
 # Extra flags for xlib.f90
 FFLAGS_XLIB = -fpscomp logicals
-
-# blockhrr_012345.f90 is a huge file; compile at -O1 to save time/memory
-ifeq ($(TYPE),Release)
-  BLOCKHRR_OPT = -O1 -diag-disable 6843 $(SIMD) $(INCLUDE)
-else ifeq ($(TYPE),Debug)
-  BLOCKHRR_OPT = -O0 -debug all -g -traceback -check all -fstack-protector -diag-disable 6843 $(SIMD) $(INCLUDE)
-endif
 
 # Link flags
 LDFLAGS = $(OPT)

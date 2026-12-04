@@ -75,7 +75,6 @@ OPT        += $(MODFLAG)
 ifeq ($(TYPE),Release)
   OPT1       += $(MODFLAG)
 endif
-BLOCKHRR_OPT += $(MODFLAG)
 
 # Executables
 EXE       = $(EXEDIR)/Multiwfn
@@ -91,8 +90,8 @@ objects_list = define.o util.o plot.o Bspline.o sym.o libreta.o function.o GUI.o
           otherfunc2.o otherfunc3.o O1.o surfana.o procgriddata.o AdNDP.o \
           fuzzy.o CDA.o basin.o orbloc.o visweak.o EDA.o CDFT.o ETS_NOCV.o \
           atmraddens.o NAONBO.o grid.o PBC.o hyper_polar.o deloc_aromat.o \
-          cp2kmate.o minpack.o \
-          blockhrr_012345.o ean.o hrr_012345.o eanvrr_012345.o boysfunc.o \
+          cp2kmate.o minpack.o 2eint.o \
+          ean.o hrr_012345.o eanvrr_012345.o boysfunc.o \
           naiveeri.o ryspoly.o 2F2.f90.o
 
 objects = $(addprefix $(OBJDIR)/, $(objects_list))
@@ -278,9 +277,9 @@ clean:
 	$(_v)rm -rf $(OBJDIR) $(_PROGRESS)
 
 # Only clean Multiwfn files, compiled libreta files are not affected
-_LIBRETA_OBJS = libreta.o ean.o hrr_012345.o blockhrr_012345.o \
+_LIBRETA_OBJS = libreta.o ean.o hrr_012345.o \
                 eanvrr_012345.o boysfunc.o naiveeri.o ryspoly.o
-_LIBRETA_MODS = libreta.mod hrr.mod blockhrr.mod ean.mod eanvrr.mod boysfunc.mod
+_LIBRETA_MODS = libreta.mod hrr.mod ean.mod eanvrr.mod boysfunc.mod
 cleanmultiwfn:
 	$(_v)mkdir -p $(OBJDIR)/_keep
 	$(_v)for f in $(_LIBRETA_OBJS) $(_LIBRETA_MODS); do \
@@ -396,7 +395,7 @@ $(OBJDIR)/integral.o: integral.f90 $(modules) | $(OBJDIR)
 	$(call brief,integral.f90)
 	$(_v)$(FC) $(OPT) -c integral.f90 -o $@
 
-$(OBJDIR)/fileIO.o: fileIO.f90 $(modules) | $(OBJDIR)
+$(OBJDIR)/fileIO.o: fileIO.f90 $(modules) $(OBJDIR)/fparser.o | $(OBJDIR)
 	$(call brief,fileIO.f90)
 	$(_v)$(FC) $(OPT) -c fileIO.f90 -o $@
 
@@ -408,9 +407,13 @@ $(OBJDIR)/DOS.o: DOS.f90 $(modules) | $(OBJDIR)
 	$(call brief,DOS.f90)
 	$(_v)$(FC) $(OPT) -c DOS.f90 -o $@
 
-$(OBJDIR)/Multiwfn.o: Multiwfn.f90 $(modules) | $(OBJDIR)
+$(OBJDIR)/Multiwfn.o: Multiwfn.f90 $(modules) $(OBJDIR)/2eint.o | $(OBJDIR)
 	$(call brief,Multiwfn.f90)
 	$(_v)$(FC) $(OPT) -c Multiwfn.f90 -o $@
+
+$(OBJDIR)/2eint.o: 2eint.f90 $(OBJDIR)/define.o $(OBJDIR)/util.o | $(OBJDIR)
+	$(call brief,2eint.f90)
+	$(_v)$(FC) $(OPT) -c 2eint.f90 -o $@
 
 $(OBJDIR)/0123dim.o: 0123dim.f90 $(modules) | $(OBJDIR)
 	$(call brief,0123dim.f90)
@@ -531,7 +534,7 @@ $(OBJDIR)/cp2kmate.o: cp2kmate.f90 $(modules) | $(OBJDIR)
 
 # LIBRETA electron integral library
 
-$(OBJDIR)/libreta.o: $(LIBRETAPATH)/libreta.f90 $(OBJDIR)/hrr_012345.o $(OBJDIR)/blockhrr_012345.o \
+$(OBJDIR)/libreta.o: $(LIBRETAPATH)/libreta.f90 $(OBJDIR)/define.o $(OBJDIR)/util.o $(OBJDIR)/hrr_012345.o \
            $(OBJDIR)/ean.o $(OBJDIR)/eanvrr_012345.o $(OBJDIR)/boysfunc.o | $(OBJDIR)
 	$(call brief,$(LIBRETAPATH)/libreta.f90)
 	$(_v)$(FC) $(OPT) -c $(LIBRETAPATH)/libreta.f90 -o $@
@@ -539,10 +542,6 @@ $(OBJDIR)/libreta.o: $(LIBRETAPATH)/libreta.f90 $(OBJDIR)/hrr_012345.o $(OBJDIR)
 $(OBJDIR)/hrr_012345.o: $(LIBRETAPATH)/hrr_012345.f90 | $(OBJDIR)
 	$(call brief,$(LIBRETAPATH)/hrr_012345.f90)
 	$(_v)$(FC) $(OPT) $(FFLAGS_NOWARN) -c $(LIBRETAPATH)/hrr_012345.f90 -o $@
-
-$(OBJDIR)/blockhrr_012345.o: $(LIBRETAPATH)/blockhrr_012345.f90 | $(OBJDIR)
-	$(call brief,$(LIBRETAPATH)/blockhrr_012345.f90)
-	$(_v)$(FC) $(BLOCKHRR_OPT) -c $(LIBRETAPATH)/blockhrr_012345.f90 -o $@
 
 $(OBJDIR)/ean.o: $(LIBRETAPATH)/ean.f90 $(OBJDIR)/hrr_012345.o $(OBJDIR)/eanvrr_012345.o $(OBJDIR)/boysfunc.o \
        $(LIBRETAPATH)/ean_data1.h $(LIBRETAPATH)/ean_data2.h | $(OBJDIR)
@@ -553,8 +552,7 @@ $(OBJDIR)/eanvrr_012345.o: $(LIBRETAPATH)/eanvrr_012345.f90 $(OBJDIR)/boysfunc.o
 	$(call brief,$(LIBRETAPATH)/eanvrr_012345.f90)
 	$(_v)$(FC) $(OPT) -c $(LIBRETAPATH)/eanvrr_012345.f90 -o $@
 
-$(OBJDIR)/boysfunc.o: $(LIBRETAPATH)/boysfunc.f90 $(LIBRETAPATH)/boysfunc_data1.h \
-            $(LIBRETAPATH)/boysfunc_data2.h | $(OBJDIR)
+$(OBJDIR)/boysfunc.o: $(LIBRETAPATH)/boysfunc.f90 $(LIBRETAPATH)/boysfunc_data1.h | $(OBJDIR)
 	$(call brief,$(LIBRETAPATH)/boysfunc.f90)
 	$(_v)$(FC) $(OPT) -c $(LIBRETAPATH)/boysfunc.f90 -o $@
 
