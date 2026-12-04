@@ -116,12 +116,12 @@ COMMON = -cpp -ffree-line-length-none -fopenmp \
 # Build type: Release, Debug
 TYPE ?= Release
 ifeq ($(TYPE),Release)
-  OPT  = -O2 -g1 $(COMMON)
+  OPT  = -O3 -g1 $(COMMON)
   ifeq ($(MAKELEVEL),0)
     $(info -- Build type: Release)
   endif
 else ifeq ($(TYPE),Debug)
-  OPT  = -O0 -g -fcheck=all -Wall -Wextra $(COMMON)
+  OPT  = -O1 -g -fcheck=all -Wall -Wextra $(COMMON)
   ifeq ($(MAKELEVEL),0)
     $(info -- Build type: Debug)
   endif
