@@ -116,12 +116,12 @@ COMMON = -cpp -ffree-line-length-none -fopenmp \
 # Build type: Release, Debug
 TYPE ?= Release
 ifeq ($(TYPE),Release)
-  OPT  = -O3 -g1 $(COMMON)
+  OPT  = -O2 -g1 $(COMMON)
   ifeq ($(MAKELEVEL),0)
     $(info -- Build type: Release)
   endif
 else ifeq ($(TYPE),Debug)
-  OPT  = -O1 -g -fcheck=all -Wall -Wextra $(COMMON)
+  OPT  = -O0 -g -fcheck=all -Wall -Wextra $(COMMON)
   ifeq ($(MAKELEVEL),0)
     $(info -- Build type: Debug)
   endif
@@ -129,7 +129,7 @@ else
   $(error Unknown TYPE=$(TYPE). Supported values: Release, Debug)
 endif
 
-# Extra flags for .F fixed-form files (DFTxclib.F, Lebedev-Laikov.F, sym.F)
+# Extra flags for Lebedev-Laikov.F (fixed form)
 #   -std=legacy : accept Fortran 77 syntax without errors
 #   -w          : silence the flood of warnings from old-style code
 FFLAGS_FIXED = -std=legacy -w
@@ -154,5 +154,5 @@ LDFLAGS = $(OPT) -static-libgfortran -static-libgcc
 # Libraries
 # LIB_base  = $(MATH_LINK) $(MATH_EXTRA)
 LIB_base  = -Wl,-Bstatic $(MATH_LINK) -Wl,-Bdynamic $(MATH_EXTRA)
-LIB_GUI   = $(LIB_base) ./dislin_d-11.0.a -lXm -lXt -lX11 -lGL
+LIB_GUI   = $(LIB_base) ./dislin_d-11.0.a -Wl,--wrap=XtCreateManagedWidget -Wl,--wrap=qqwini -lXm -lXt -lX11 -lGL
 LIB_noGUI = $(LIB_base)
