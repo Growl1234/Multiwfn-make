@@ -57,7 +57,7 @@ else
   $(error Unknown TYPE=$(TYPE). Supported values: Release, Debug)
 endif
 
-# Extra flags for .F fixed-form files
+# Extra flags for Lebedev-Laikov.F (fixed form)
 FFLAGS_FIXED =
 
 # Warning suppression for third-party code (libreta, dislin stubs, etc.)
@@ -72,5 +72,5 @@ LDFLAGS = $(OPT)
 
 # Libraries
 LIB_base  =
-LIB_GUI   = $(LIB_base) ./dislin_d-11.0.a -lXm -lXt -lX11 -lGL
+LIB_GUI   = $(LIB_base) ./dislin_d-11.0.a -Wl,--wrap=XtCreateManagedWidget -Wl,--wrap=qqwini -lXm -lXt -lX11 -lGL
 LIB_noGUI = $(LIB_base)

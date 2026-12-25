@@ -71,10 +71,6 @@ endif
 LIBRETAPATH = libreta_hybrid
 INCLUDE    += -I$(LIBRETAPATH) -I$(OBJDIR)
 OPT        += $(MODFLAG)
-# When TYPE=Debug, OPT1 is directly set to OPT, causing -Jobj appears twice
-ifeq ($(TYPE),Release)
-  OPT1       += $(MODFLAG)
-endif
 
 # Executables
 EXE       = $(EXEDIR)/Multiwfn
@@ -83,16 +79,16 @@ EXE_noGUI = $(EXEDIR)/Multiwfn_noGUI
 # ==============================================================
 # 3. Objects & Progress Logic
 # ==============================================================
-objects_list = define.o util.o plot.o Bspline.o sym.o libreta.o function.o GUI.o \
-          sub.o integral.o Lebedev-Laikov.o DFTxclib.o edflib.o fparser.o \
-          fileIO.o spectrum.o DOS.o Multiwfn.o 0123dim.o LSB.o population.o \
+objects_list = define.o util.o plot.o Bspline.o symmetry.o libreta.o DFTxc.o function.o GUI.o \
+          sub.o integral.o Lebedev-Laikov.o edflib.o fileI.o fileO.o \
+          spectrum.o DOS.o Multiwfn.o 0123dim.o LSB.o population.o \
+          population_ESP.o population_geom.o semiempirical.o SCF.o \
           frj.o orbcomp.o bondorder.o topology.o excittrans.o otherfunc.o \
-          otherfunc2.o otherfunc3.o O1.o surfana.o procgriddata.o AdNDP.o \
+          otherfunc2.o otherfunc3.o forcefield.o geomvar.o MD.o surfana.o procgriddata.o AdNDP.o \
           fuzzy.o CDA.o basin.o orbloc.o visweak.o EDA.o CDFT.o ETS_NOCV.o \
           atmraddens.o NAONBO.o grid.o PBC.o hyper_polar.o deloc_aromat.o \
-          cp2kmate.o minpack.o 2eint.o \
-          ean.o hrr_012345.o eanvrr_012345.o boysfunc.o \
-          naiveeri.o ryspoly.o 2F2.f90.o
+          cp2kmate.o minpack.o 1e2eint.o \
+          ean.o hrr_012345.o eanvrr_012345.o boysfunc.o 2F2.f90.o
 
 objects = $(addprefix $(OBJDIR)/, $(objects_list))
 objects_noGUI = $(addprefix $(OBJDIR)/, dislin_d_empty.o mouse_rotate_empty.o)
@@ -109,7 +105,7 @@ else
   objects += $(OBJDIR)/no2F2.c.o
 endif
 
-modules = $(addprefix $(OBJDIR)/, define.o util.o function.o plot.o GUI.o libreta.o 2F2.f90.o)
+modules = $(addprefix $(OBJDIR)/, define.o util.o DFTxc.o function.o plot.o GUI.o libreta.o 2F2.f90.o)
 
 # Avoid garbage control sequences in the log files
 _IS_TTY := $(if $(MAKE_TERMOUT),yes)
@@ -277,8 +273,7 @@ clean:
 	$(_v)rm -rf $(OBJDIR) $(_PROGRESS)
 
 # Only clean Multiwfn files, compiled libreta files are not affected
-_LIBRETA_OBJS = libreta.o ean.o hrr_012345.o \
-                eanvrr_012345.o boysfunc.o naiveeri.o ryspoly.o
+_LIBRETA_OBJS = libreta.o ean.o hrr_012345.o eanvrr_012345.o boysfunc.o
 _LIBRETA_MODS = libreta.mod hrr.mod ean.mod eanvrr.mod boysfunc.mod
 cleanmultiwfn:
 	$(_v)mkdir -p $(OBJDIR)/_keep
@@ -317,7 +312,15 @@ $(OBJDIR)/util.o: util.f90 $(OBJDIR)/define.o | $(OBJDIR)
 	$(call brief,util.f90)
 	$(_v)$(FC) $(OPT) -c util.f90 -o $@
 
-$(OBJDIR)/function.o: function.f90 $(OBJDIR)/define.o $(OBJDIR)/util.o $(OBJDIR)/Bspline.o $(OBJDIR)/libreta.o $(OBJDIR)/2F2.f90.o | $(OBJDIR)
+$(OBJDIR)/symmetry.o: symmetry.f90 $(OBJDIR)/define.o $(OBJDIR)/util.o | $(OBJDIR)
+	$(call brief,symmetry.f90)
+	$(_v)$(FC) $(OPT) -c symmetry.f90 -o $@
+
+$(OBJDIR)/DFTxc.o: DFTxc.f90 | $(OBJDIR)
+	$(call brief,DFTxc.f90)
+	$(_v)$(FC) $(OPT) -c DFTxc.f90 -o $@
+
+$(OBJDIR)/function.o: function.f90 $(OBJDIR)/define.o $(OBJDIR)/util.o $(OBJDIR)/Bspline.o $(OBJDIR)/libreta.o $(OBJDIR)/2F2.f90.o $(OBJDIR)/DFTxc.o | $(OBJDIR)
 	$(call brief,function.f90)
 	$(_v)$(FC) $(OPT) -c function.f90 -o $@
 
@@ -344,17 +347,9 @@ $(OBJDIR)/2F2.f90.o: ext/2F2.f90 $(OBJDIR)/util.o $(OBJDIR)/Bspline.o | $(OBJDIR
 
 # Third-party / library codes
 
-$(OBJDIR)/DFTxclib.o: DFTxclib.F | $(OBJDIR)
-	$(call brief,DFTxclib.F)
-	$(_v)$(FC) $(OPT) $(FFLAGS_FIXED) -c DFTxclib.F -o $@
-
 $(OBJDIR)/Lebedev-Laikov.o: Lebedev-Laikov.F | $(OBJDIR)
 	$(call brief,Lebedev-Laikov.F)
 	$(_v)$(FC) $(OPT) $(FFLAGS_FIXED) -c Lebedev-Laikov.F -o $@
-
-$(OBJDIR)/sym.o: sym.F | $(OBJDIR)
-	$(call brief,sym.F)
-	$(_v)$(FC) $(OPT) $(FFLAGS_FIXED) -c sym.F -o $@
 
 $(OBJDIR)/edflib.o: edflib.f90 | $(OBJDIR)
 	$(call brief,edflib.f90)
@@ -368,15 +363,11 @@ $(OBJDIR)/minpack.o: minpack.f90 | $(OBJDIR)
 	$(call brief,minpack.f90)
 	$(_v)$(FC) $(OPT) -c minpack.f90 -o $@
 
-$(OBJDIR)/fparser.o: fparser.f90 | $(OBJDIR)
-	$(call brief,fparser.f90)
-	$(_v)$(FC) $(OPT) -c fparser.f90 -o $@
-
-$(OBJDIR)/2F2.c.o: ext/2F2.c | $(OBJDIR)
+$(OBJDIR)/2F2.c.o: ext/2F2.c ext/2F2.h | $(OBJDIR)
 	$(call brief,ext/2F2.c)
 	$(_v)$(CC) $(INCLUDE) -c ext/2F2.c -o $@
 
-$(OBJDIR)/no2F2.c.o: ext/no2F2.c | $(OBJDIR)
+$(OBJDIR)/no2F2.c.o: ext/no2F2.c ext/2F2.h | $(OBJDIR)
 	$(call brief,ext/no2F2.c)
 	$(_v)$(CC) $(INCLUDE) -c ext/no2F2.c -o $@
 
@@ -395,9 +386,13 @@ $(OBJDIR)/integral.o: integral.f90 $(modules) | $(OBJDIR)
 	$(call brief,integral.f90)
 	$(_v)$(FC) $(OPT) -c integral.f90 -o $@
 
-$(OBJDIR)/fileIO.o: fileIO.f90 $(modules) $(OBJDIR)/fparser.o | $(OBJDIR)
-	$(call brief,fileIO.f90)
-	$(_v)$(FC) $(OPT) -c fileIO.f90 -o $@
+$(OBJDIR)/fileI.o: fileI.f90 $(modules) | $(OBJDIR)
+	$(call brief,fileI.f90)
+	$(_v)$(FC) $(OPT) -c fileI.f90 -o $@
+
+$(OBJDIR)/fileO.o: fileO.f90 $(modules) | $(OBJDIR)
+	$(call brief,fileO.f90)
+	$(_v)$(FC) $(OPT) -c fileO.f90 -o $@
 
 $(OBJDIR)/spectrum.o: spectrum.f90 $(modules) | $(OBJDIR)
 	$(call brief,spectrum.f90)
@@ -407,13 +402,13 @@ $(OBJDIR)/DOS.o: DOS.f90 $(modules) | $(OBJDIR)
 	$(call brief,DOS.f90)
 	$(_v)$(FC) $(OPT) -c DOS.f90 -o $@
 
-$(OBJDIR)/Multiwfn.o: Multiwfn.f90 $(modules) $(OBJDIR)/2eint.o | $(OBJDIR)
+$(OBJDIR)/Multiwfn.o: Multiwfn.f90 $(modules) $(OBJDIR)/1e2eint.o | $(OBJDIR)
 	$(call brief,Multiwfn.f90)
 	$(_v)$(FC) $(OPT) -c Multiwfn.f90 -o $@
 
-$(OBJDIR)/2eint.o: 2eint.f90 $(OBJDIR)/define.o $(OBJDIR)/util.o | $(OBJDIR)
-	$(call brief,2eint.f90)
-	$(_v)$(FC) $(OPT) -c 2eint.f90 -o $@
+$(OBJDIR)/1e2eint.o: 1e2eint.f90 $(OBJDIR)/define.o $(OBJDIR)/util.o | $(OBJDIR)
+	$(call brief,1e2eint.f90)
+	$(_v)$(FC) $(OPT) -c 1e2eint.f90 -o $@
 
 $(OBJDIR)/0123dim.o: 0123dim.f90 $(modules) | $(OBJDIR)
 	$(call brief,0123dim.f90)
@@ -426,6 +421,22 @@ $(OBJDIR)/LSB.o: LSB.f90 $(modules) | $(OBJDIR)
 $(OBJDIR)/population.o: population.f90 $(modules) | $(OBJDIR)
 	$(call brief,population.f90)
 	$(_v)$(FC) $(OPT) -c population.f90 -o $@
+
+$(OBJDIR)/population_ESP.o: population_ESP.f90 $(modules) | $(OBJDIR)
+	$(call brief,population_ESP.f90)
+	$(_v)$(FC) $(OPT) -c population_ESP.f90 -o $@
+
+$(OBJDIR)/population_geom.o: population_geom.f90 $(modules) | $(OBJDIR)
+	$(call brief,population_geom.f90)
+	$(_v)$(FC) $(OPT) -c population_geom.f90 -o $@
+
+$(OBJDIR)/semiempirical.o: semiempirical.f90 | $(OBJDIR)
+	$(call brief,semiempirical.f90)
+	$(_v)$(FC) $(OPT) -c semiempirical.f90 -o $@
+
+$(OBJDIR)/SCF.o: SCF.f90 $(modules) $(OBJDIR)/1e2eint.o | $(OBJDIR)
+	$(call brief,SCF.f90)
+	$(_v)$(FC) $(OPT) -c SCF.f90 -o $@
 
 $(OBJDIR)/frj.o: ext/frj.f90 $(modules) | $(OBJDIR)
 	$(call brief,ext/frj.f90)
@@ -455,13 +466,21 @@ $(OBJDIR)/otherfunc2.o: otherfunc2.f90 $(modules) | $(OBJDIR)
 	$(call brief,otherfunc2.f90)
 	$(_v)$(FC) $(OPT) -c otherfunc2.f90 -o $@
 
-$(OBJDIR)/otherfunc3.o: otherfunc3.f90 $(modules) | $(OBJDIR)
+$(OBJDIR)/otherfunc3.o: otherfunc3.f90 $(modules) $(OBJDIR)/symmetry.o | $(OBJDIR)
 	$(call brief,otherfunc3.f90)
 	$(_v)$(FC) $(OPT) -c otherfunc3.f90 -o $@
 
-$(OBJDIR)/O1.o: O1.f90 $(modules) | $(OBJDIR)
-	$(call brief,O1.f90)
-	$(_v)$(FC) $(OPT1) -c O1.f90 -o $@
+$(OBJDIR)/forcefield.o: forcefield.f90 $(OBJDIR)/define.o | $(OBJDIR)
+	$(call brief,forcefield.f90)
+	$(_v)$(FC) $(OPT) -c forcefield.f90 -o $@
+
+$(OBJDIR)/geomvar.o: geomvar.f90 $(modules) $(OBJDIR)/forcefield.o | $(OBJDIR)
+	$(call brief,geomvar.f90)
+	$(_v)$(FC) $(OPT) -c geomvar.f90 -o $@
+
+$(OBJDIR)/MD.o: MD.f90 $(modules) $(OBJDIR)/forcefield.o | $(OBJDIR)
+	$(call brief,MD.f90)
+	$(_v)$(FC) $(OPT) -c MD.f90 -o $@
 
 $(OBJDIR)/surfana.o: surfana.f90 $(modules) | $(OBJDIR)
 	$(call brief,surfana.f90)
@@ -495,7 +514,7 @@ $(OBJDIR)/visweak.o: visweak.f90 $(modules) | $(OBJDIR)
 	$(call brief,visweak.f90)
 	$(_v)$(FC) $(OPT) -c visweak.f90 -o $@
 
-$(OBJDIR)/EDA.o: EDA.f90 $(modules) | $(OBJDIR)
+$(OBJDIR)/EDA.o: EDA.f90 $(modules) $(OBJDIR)/1e2eint.o | $(OBJDIR)
 	$(call brief,EDA.f90)
 	$(_v)$(FC) $(OPT) -c EDA.f90 -o $@
 
@@ -523,7 +542,7 @@ $(OBJDIR)/hyper_polar.o: hyper_polar.f90 $(modules) | $(OBJDIR)
 	$(call brief,hyper_polar.f90)
 	$(_v)$(FC) $(OPT) -c hyper_polar.f90 -o $@
 
-$(OBJDIR)/deloc_aromat.o: deloc_aromat.f90 $(modules) | $(OBJDIR)
+$(OBJDIR)/deloc_aromat.o: deloc_aromat.f90 $(modules) $(OBJDIR)/1e2eint.o | $(OBJDIR)
 	$(call brief,deloc_aromat.f90)
 	$(_v)$(FC) $(OPT) -c deloc_aromat.f90 -o $@
 
@@ -555,15 +574,6 @@ $(OBJDIR)/eanvrr_012345.o: $(LIBRETAPATH)/eanvrr_012345.f90 $(OBJDIR)/boysfunc.o
 $(OBJDIR)/boysfunc.o: $(LIBRETAPATH)/boysfunc.f90 $(LIBRETAPATH)/boysfunc_data1.h | $(OBJDIR)
 	$(call brief,$(LIBRETAPATH)/boysfunc.f90)
 	$(_v)$(FC) $(OPT) -c $(LIBRETAPATH)/boysfunc.f90 -o $@
-
-$(OBJDIR)/naiveeri.o: $(LIBRETAPATH)/naiveeri.f90 $(OBJDIR)/ryspoly.o | $(OBJDIR)
-	$(call brief,$(LIBRETAPATH)/naiveeri.f90)
-	$(_v)$(FC) $(OPT) -c $(LIBRETAPATH)/naiveeri.f90 -o $@
-
-$(OBJDIR)/ryspoly.o: $(LIBRETAPATH)/ryspoly.f90 | $(OBJDIR)
-	$(call brief,$(LIBRETAPATH)/ryspoly.f90)
-	$(_v)$(FC) $(OPT) -c $(LIBRETAPATH)/ryspoly.f90 -o $@
-
 
 # Fortran-Xlib interface (GUI only)
 
